@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>E-Commerce Products</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #f5f5f5; padding: 20px; }
+        h1 { text-align: center; margin-bottom: 20px; }
+        .container { max-width: 900px; margin: 0 auto; }
+
+        /* Form */
+        .form-card { background: #fff; border-radius: 8px; padding: 20px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .form-card h2 { margin-bottom: 15px; }
+        .form-row { display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+        .form-row input, .form-row textarea { flex: 1; padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; min-width: 150px; }
+        .form-row textarea { resize: vertical; min-height: 36px; }
+        .btn { padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; }
+        .btn-primary { background: #2563eb; color: #fff; }
+        .btn-danger { background: #dc2626; color: #fff; }
+        .btn-secondary { background: #6b7280; color: #fff; }
+        .btn:hover { opacity: 0.9; }
+        .form-actions { display: flex; gap: 10px; }
+
+        /* Product list */
+        .product-card { background: #fff; border-radius: 8px; padding: 15px 20px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); display: flex; justify-content: space-between; align-items: center; }
+        .product-info h3 { margin-bottom: 4px; }
+        .product-info p { color: #666; font-size: 14px; }
+        .product-meta { text-align: right; }
+        .product-meta .price { font-size: 18px; font-weight: bold; color: #16a34a; }
+        .product-meta .stock { font-size: 13px; color: #666; }
+        .product-actions { display: flex; gap: 6px; margin-top: 8px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>E-Commerce Products</h1>
+
+        <div class="form-card">
+            <h2 id="form-title">Add Product</h2>
+            <input type="hidden" id="edit-id">
+            <div class="form-row">
+                <input type="text" id="name" placeholder="Product name" required>
+                <input type="number" id="price" placeholder="Price" step="0.01" min="0.01" required>
+                <input type="number" id="stock" placeholder="Stock" min="0" required>
+            </div>
+            <div class="form-row">
+                <textarea id="description" placeholder="Description"></textarea>
+            </div>
+            <div class="form-actions">
+                <button class="btn btn-primary" onclick="saveProduct()">Save</button>
+                <button class="btn btn-secondary" onclick="resetForm()" id="cancel-btn" style="display:none;">Cancel</button>
+            </div>
+        </div>
+
+        <div id="products"></div>
+    </div>
+
+    <script>
+        const API = '/api/products';
+
+        async function loadProducts() {
+            const res = await fetch(API);
+            const products = await res.json();
+            const container = document.getElementById('products');
+            container.innerHTML = products.map(p => `
+                <div class="product-card">
+                    <div class="product-info">
+                        <h3>${esc(p.name)}</h3>
+                        <p>${esc(p.description)}</p>
+                    </div>
+                    <div class="product-meta">
+                        <div class="price">$${p.price.toFixed(2)}</div>
+                        <div class="stock">${p.stock} in stock</div>
+                        <div class="product-actions">
+                            <button class="btn btn-primary" onclick="editProduct(${p.id})">Edit</button>
+                            <button class="btn btn-danger" onclick="deleteProduct(${p.id})">Delete</button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function saveProduct() {
+            const id = document.getElementById('edit-id').value;
+            const body = {
+                name: document.getElementById('name').value,
+                price: parseFloat(document.getElementById('price').value),
+                description: document.getElementById('description').value,
+                stock: parseInt(document.getElementById('stock').value),
+            };
+            if (!body.name || !body.price || isNaN(body.stock)) {
+                alert('Please fill in all required fields.');
+                return;
+            }
+            const url = id ? `${API}/${id}` : API;
+            const method = id ? 'PUT' : 'POST';
+            await fetch(url, { method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) });
+            resetForm();
+            loadProducts();
+        }
+
+        async function editProduct(id) {
+            const res = await fetch(`${API}/${id}`);
+            const p = await res.json();
+            document.getElementById('edit-id').value = p.id;
+            document.getElementById('name').value = p.name;
+            document.getElementById('price').value = p.price;
+            document.getElementById('description').value = p.description;
+            document.getElementById('stock').value = p.stock;
+            document.getElementById('form-title').textContent = 'Edit Product';
+            document.getElementById('cancel-btn').style.display = 'inline-block';
+        }
+
+        async function deleteProduct(id) {
+            if (!confirm('Delete this product?')) return;
+            await fetch(`${API}/${id}`, { method: 'DELETE' });
+            loadProducts();
+        }
+
+        function resetForm() {
+            document.getElementById('edit-id').value = '';
+            document.getElementById('name').value = '';
+            document.getElementById('price').value = '';
+            document.getElementById('description').value = '';
+            document.getElementById('stock').value = '';
+            document.getElementById('form-title').textContent = 'Add Product';
+            document.getElementById('cancel-btn').style.display = 'none';
+        }
+
+        function esc(str) {
+            const d = document.createElement('div');
+            d.textContent = str;
+            return d.innerHTML;
+        }
+
+        loadProducts();
+    </script>
+</body>
+</html>
